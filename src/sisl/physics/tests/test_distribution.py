@@ -32,11 +32,17 @@ def test_distribution2():
     assert np.allclose(d(x), 1 - step_function(x, 1))
     d = get_distribution("heaviside", x0=-0.5)
     assert np.allclose(d(x), heaviside(x, -0.5))
+    d = get_distribution("cold", smearing=0.1, x0=-0.5)
+    assert np.allclose(d(x), cold(x, 0.1, -0.5))
 
 
-def test_distribution3():
+@pytest.mark.parametrize(
+    "method",
+    ["unknown-function", "", "c", "co", "col", "old", "d"],
+)
+def test_distribution3(method):
     with pytest.raises(ValueError):
-        get_distribution("unknown-function")
+        get_distribution(method)
 
 
 def test_distribution_x0():

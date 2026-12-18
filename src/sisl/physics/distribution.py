@@ -71,7 +71,7 @@ def get_distribution(
         return partial(fermi_dirac, kT=smearing, mu=x0)
     elif m in ("be", "bose_einstein"):
         return partial(bose_einstein, kT=smearing, mu=x0)
-    elif m in ("cold"):
+    elif m == "cold":
         return partial(cold, kT=smearing, mu=x0)
     elif m in ("step", "step_function"):
         return partial(step_function, x0=x0)
