@@ -12,10 +12,7 @@ from typing import Optional
 import numpy as np
 from numpy import add, asarray, cos, dot, floor, int32, ogrid, sin, take
 from scipy.ndimage import zoom as ndimage_zoom
-
-# TODO: scipy >= 1.11 use diags_array
-from scipy.sparse import SparseEfficiencyWarning
-from scipy.sparse import diags as sp_diags
+from scipy.sparse import SparseEfficiencyWarning, diags_array
 
 import sisl._array as _a
 from sisl._dispatch_class import _Dispatchs
@@ -1069,7 +1066,7 @@ class Grid(
 
         Parameters
         ----------
-        A : `~scipy.sparse.csr_array`/`~scipy.sparse.csc_matrix`
+        A : `~scipy.sparse.csr_array`/`~scipy.sparse.csc_array`
            sparse matrix describing the LHS for the linear system of equations
         b : numpy.ndarray
            a vector containing RHS of :math:`\mathbf A \mathbf x = \mathbf b` for the solution of the grid stencil
@@ -1094,8 +1091,10 @@ class Grid(
         d = np.zeros(A.shape[0], dtype=A.dtype)
         d[pyamg_indices] = 1.0
         # BUG in scipy, sparse matrix += does not do in-place operations
-        # hence we need to overwrite the `A` matrix afterward
-        AA = A + sp_diags(d, format=A.format)
+        # hence we need to overwrite the `A` matrix afterward.
+        # `d` only holds 0/1 entries, so passing `dtype=A.dtype` preserves
+        # integer matrix dtypes without SciPy's float64 cast FutureWarning.
+        AA = A + diags_array(d, format=A.format, dtype=A.dtype)
         del d
         # Restore data in the A array
         A.indices = AA.indices

@@ -100,7 +100,22 @@ class TestDynamicalMatrix:
         assert setup.D[0, 0] == 1.0
         assert setup.D[1, 0] == 0.1
         assert setup.D[0, 1] == 0.1
+        # Compute expected on-site blocks independently before apply_newton()
+        Dk_before = setup.D.Dk(dtype=np.float64, format="array")
+        om = np.sqrt(setup.D.mass)
+        expected_onsite = {}
+        for ja in range(setup.D.na):
+            weights = om / om[ja]
+            jo = ja * 3
+            for r in range(3):
+                for c in range(3):
+                    expected_onsite[(jo + r, jo + c)] = setup.D[jo + r, jo + c] - float(
+                        np.sum(Dk_before[jo + r, c::3] * weights)
+                    )
+
         setup.D.apply_newton()
+        for (row, col), val in expected_onsite.items():
+            assert np.isclose(setup.D[row, col], val, atol=1e-12)
         setup.D.empty()
 
     def test_eig(self, setup):

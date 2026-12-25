@@ -889,7 +889,7 @@ def _create_sigma(n, sigma, dtype, format):
         m[idx, 1, idx, 1] = sigma[1, 1]
         m = m.reshape(n * 2, n * 2)
     else:
-        m = scs.kron(scs.eye(n, dtype=dtype), sigma).tocsr()
+        m = scs.kron(scs.eye_array(n, dtype=dtype), sigma).tocsr()
     return m
 
 

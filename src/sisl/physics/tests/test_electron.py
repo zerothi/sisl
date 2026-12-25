@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import scipy.sparse as scs
 
 from sisl import Atom, Geometry, Hamiltonian, HydrogenicOrbital
+from sisl.physics.electron import _create_sigma
 
 pytestmark = [pytest.mark.physics]
 
@@ -38,3 +40,14 @@ def test_EigenstateElectron_norm2():
     assert state3.norm2(projection="orbital").shape == (ns, H.no)
     assert state3.norm2(projection="atom").shape == (ns, H.na)
     assert state3.norm2(projection="atom").sum() == pytest.approx(ns)
+
+
+@pytest.mark.parametrize("sigma", ["x", "y", "z"])
+def test_create_sigma_returns_sparray(sigma):
+    m_csr = _create_sigma(3, sigma, np.complex128, "csr")
+    assert isinstance(m_csr, scs.csr_array)
+    assert not isinstance(m_csr, scs.spmatrix)
+
+    m_dense = _create_sigma(3, sigma, np.complex128, "array")
+    assert isinstance(m_dense, np.ndarray)
+    assert np.allclose(m_csr.toarray(), m_dense)
