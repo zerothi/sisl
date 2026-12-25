@@ -925,3 +925,36 @@ def test_sparseorbital_fromsp_orthogonal():
     M1 = SparseOrbitalBZ.fromsp(gr, M, S=M)
     assert M1.shape == (no, no_s, 3)
     assert not M1.orthogonal
+
+
+@pytest.mark.parametrize("fmt", ["csr", "csc", "coo", "sc", "sc:csr", "sc:csc"])
+@pytest.mark.parametrize(
+    "spin", ["unpolarized", "polarized", "non-colinear", "spin-orbit", "nambu"]
+)
+def test_sk_orthogonal_returns_sparray(fmt, spin):
+    gr = geom.graphene()
+    M = SparseOrbitalBZSpin(gr, spin=Spin(spin), orthogonal=True)
+    S = M.Sk(format=fmt)
+    assert isinstance(S, sps.sparray)
+    assert not isinstance(S, sps.spmatrix)
+    expected_fmt = "csr" if fmt == "sc" else fmt.removeprefix("sc:")
+    assert S.format == expected_fmt
+    n = len(M)
+    expected_cols = M.n_s * n if fmt.startswith("sc") else n
+    assert S.shape == (n, expected_cols)
+    assert np.allclose(S.toarray()[:, :n], np.eye(n))
+
+
+def test_sk_orthogonal_matches_nonorthogonal_elementwise_mul():
+    gr = geom.graphene()
+    M_orth = SparseOrbitalBZ(gr, orthogonal=True)
+    M_nonorth = SparseOrbitalBZ(gr, orthogonal=False)
+    M_nonorth.construct(([0.1], [(0.0, 1.0)]))
+
+    S_orth = M_orth.Sk()
+    S_nonorth = M_nonorth.Sk()
+    assert isinstance(S_orth, sps.csr_array)
+    assert type(S_orth) is type(S_nonorth)
+    weights = np.array([[2.0, 3.0], [5.0, 7.0]])
+    # Elementwise multiplication on identity csr_array keeps only the diagonal
+    assert np.allclose((S_orth * weights).toarray(), np.diag(np.diag(weights)))

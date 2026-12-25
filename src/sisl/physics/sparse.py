@@ -7,7 +7,7 @@ import warnings
 from typing import Literal, Optional, Tuple, Union
 
 import numpy as np
-from scipy.sparse import SparseEfficiencyWarning, coo_array, csr_array, eye
+from scipy.sparse import SparseEfficiencyWarning, coo_array, csr_array, eye_array
 from scipy.sparse import hstack as ss_hstack
 
 import sisl._array as _a
@@ -638,7 +638,7 @@ class SparseOrbitalBZ(SparseOrbital):
 
         Returns
         -------
-        matrix : numpy.ndarray or scipy.sparse.*_matrix
+        matrix : numpy.ndarray or scipy.sparse.*_array
             the overlap matrix at :math:`\mathbf k`. The returned object depends on `format`.
         """
         pass
@@ -673,7 +673,7 @@ class SparseOrbitalBZ(SparseOrbital):
             return S
         # create the diagonal directly, setting the diagonal of an empty
         # csr_array changes its sparsity structure (SparseEfficiencyWarning)
-        return eye(nr, nc, dtype=dtype, format="csr").asformat(format)
+        return eye_array(nr, nc, dtype=dtype, format="csr").asformat(format)
 
     def _Sk(
         self,

@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.sparse import lil_matrix
+from scipy.sparse import lil_array
 
 from sisl._internal import set_module
 from sisl.typing import GaugeType, KPoint
@@ -247,14 +247,14 @@ class DynamicalMatrix(SparseOrbitalBZ):
         # Create UC dynamical matrix
         dyn_sc = self.tocsr(0)
         no = self.no
-        # TODO scipy < ... 1D slicing does not work
-        d_uc = lil_matrix((no, no), dtype=dyn_sc.dtype)
+        d_uc = lil_array((no, no), dtype=dyn_sc.dtype)
 
         for i, _ in self.lattice:
             d_uc[:, :] += dyn_sc[:, i * no : (i + 1) * no]
 
-        # A CSC matrix is faster to slice for columns
-        d_uc = d_uc.tocsc()
+        # Use CSR for fast row slicing and 2D slices for SciPy >= 1.15
+        # compatibility (1D indexing on CSC/CSR varies across SciPy versions).
+        d_uc = d_uc.tocsr()
 
         # we need to correct the dynamical matrix such that Newtons 3rd law
         # is obeyed (action == reaction)
@@ -267,27 +267,13 @@ class DynamicalMatrix(SparseOrbitalBZ):
             MM[:] = om[:] / om[ja]
             jo = ja * 3
 
-            # Unroll...
-            D = self.D[jo, jo]
-            self.D[jo, jo] = D - d_uc[jo, ::3].multiply(MM).sum()
-            D = self.D[jo, jo + 1]
-            self.D[jo, jo + 1] = D - d_uc[jo, 1::3].multiply(MM).sum()
-            D = self.D[jo, jo + 2]
-            self.D[jo, jo + 2] = D - d_uc[jo, 2::3].multiply(MM).sum()
-
-            D = self.D[jo + 1, jo]
-            self.D[jo + 1, jo] = D - d_uc[jo + 1, ::3].multiply(MM).sum()
-            D = self.D[jo + 1, jo + 1]
-            self.D[jo + 1, jo + 1] = D - d_uc[jo + 1, 1::3].multiply(MM).sum()
-            D = self.D[jo + 1, jo + 2]
-            self.D[jo + 1, jo + 2] = D - d_uc[jo + 1, 2::3].multiply(MM).sum()
-
-            D = self.D[jo + 2, jo]
-            self.D[jo + 2, jo] = D - d_uc[jo + 2, ::3].multiply(MM).sum()
-            D = self.D[jo + 2, jo + 1]
-            self.D[jo + 2, jo + 1] = D - d_uc[jo + 2, 1::3].multiply(MM).sum()
-            D = self.D[jo + 2, jo + 2]
-            self.D[jo + 2, jo + 2] = D - d_uc[jo + 2, 2::3].multiply(MM).sum()
+            for d_row in range(3):
+                row = d_uc[jo + d_row : jo + d_row + 1, :]
+                for d_col in range(3):
+                    self.D[jo + d_row, jo + d_col] = (
+                        self.D[jo + d_row, jo + d_col]
+                        - row[:, d_col::3].multiply(MM).sum()
+                    )
 
         del d_uc
 

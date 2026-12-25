@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from scipy.sparse import csr_array
+from scipy.sparse import csc_array, csr_array
 
 from sisl import (
     Atom,
@@ -517,3 +517,25 @@ def test_grid_append_data(axis):
     g2.grid[...] = np.random.rand(*g2.shape)
     g = g1.append(g2, axis)
     assert np.allclose(g.grid, np.concatenate([g1.grid, g2.grid], axis=axis))
+
+
+@pytest.mark.parametrize("sparse_cls", [csr_array, csc_array])
+@pytest.mark.parametrize("dtype", [np.float64, np.int64])
+def test_grid_pyamg_fix_sparray(sparse_cls, dtype):
+    g = Grid([2, 2, 2])
+    n = g.size
+    # Sparse off-diagonal pattern with zero diagonal so pyamg_fix must insert
+    # new diagonal entries and update A's sparsity structure in place.
+    off_diag = np.eye(n, k=1, dtype=dtype) + np.eye(n, k=-1, dtype=dtype)
+    A = sparse_cls(off_diag)
+    b = np.zeros(n, dtype=np.float64)
+    idx = np.array([1, 4])
+    g.pyamg_fix(A, b, idx, 3.0)
+    assert isinstance(A, sparse_cls)
+    arr = A.toarray()
+    for i in idx:
+        expected = np.zeros(n, dtype=dtype)
+        expected[i] = 1
+        actual = arr[i] if A.format == "csr" else arr[:, i]
+        assert np.array_equal(actual, expected)
+    assert np.all(b[idx] == 3.0)
