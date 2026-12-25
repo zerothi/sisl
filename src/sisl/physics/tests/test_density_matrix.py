@@ -658,8 +658,8 @@ class TestDensityMatrix:
         Dt = D.transform(spin="non-colinear", orthogonal=False)
         assert np.abs(Dcsr[0] - Dt.tocsr(0)).sum() == 0
         assert np.abs(Dcsr[1] - Dt.tocsr(1)).sum() == 0
-        assert np.abs(Dcsr[2] - Dt.tocsr(2)).sum() == 0
-        assert np.abs(Dcsr[3] - Dt.tocsr(3)).sum() == 0
+        assert np.abs(0.5 * (Dcsr[2] + Dcsr[6]) - Dt.tocsr(2)).sum() == 0
+        assert np.abs(0.5 * (Dcsr[3] - Dcsr[7]) - Dt.tocsr(3)).sum() == 0
         assert np.abs(Dt.tocsr(-1)).sum() != 0
 
     def test_transform_nonortho(self, setup):

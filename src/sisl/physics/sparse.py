@@ -2266,14 +2266,14 @@ class SparseOrbitalBZSpin(SparseOrbitalBZ):
         Upscaling
         * unpolarized -> (polarized, non-colinear, spinorbit, nambu): Copy unpolarized value to both up and down components
         * polarized -> (non-colinear, spinorbit, nambu): Copy up and down components
-        * non-colinear -> (spinorbit, nambu): Copy first four spin components
+        * non-colinear -> (spinorbit, nambu): Copy up, down and up-down components and set down-up to the conjugate of up-down
         * spinorbit -> nambu: Copy first four spin components
-        * all other new spin components are set to zero
+        * all remaining spin components are set to zero
 
         Downscaling
         * (polarized, non-colinear, spinorbit, nambu) -> unpolarized: Set unpolarized value to a mix 0.5*up + 0.5*down
         * (non-colinear, spinorbit, nambu) -> polarized: Keep up and down spin components
-        * (spinorbit, nambu) -> non-colinear: Keep first four spin components
+        * (spinorbit, nambu) -> non-colinear: Keep up and down components and average up-down with the conjugate of down-up
         * nambu -> spinorbit: Keep first four spin components
         * all other spin components are dropped
 
@@ -2327,7 +2327,8 @@ class SparseOrbitalBZSpin(SparseOrbitalBZ):
         if not orthogonal:
             M += 1
 
-        if matrix is None:
+        auto_spin_convert = matrix is None
+        if auto_spin_convert:
             if spin == self.spin and orthogonal == self.orthogonal:
                 # no transformations needed
                 return self.copy(dtype)
@@ -2347,6 +2348,21 @@ class SparseOrbitalBZSpin(SparseOrbitalBZ):
             elif spin.size(dtype) > 1 and self.spin.is_unpolarized:
                 # set up and down components to unpolarized value
                 matrix[[0, 1], 0] = 1.0
+            elif spin.is_noncolinear and self.spin > Spin.NONCOLINEAR:
+                if self.dkind in ("f", "i") and np.dtype(dtype).kind in ("f", "i"):
+                    if np.dtype(matrix.dtype).kind == "i":
+                        matrix = matrix.astype(np.float64)
+                    # average ud and du^* to preserve Hermiticity
+                    matrix[2, [2, 6]] = 0.5
+                    matrix[3, 3] = 0.5
+                    matrix[3, 7] = -0.5
+                elif self.dkind == "c" and np.dtype(dtype).kind == "c":
+                    matrix[2, 2] = 0.5
+            elif self.spin.is_noncolinear and spin > Spin.NONCOLINEAR:
+                if self.dkind in ("f", "i") and np.dtype(dtype).kind in ("f", "i"):
+                    # populate implicit du = ud^*
+                    matrix[6, 2] = 1.0
+                    matrix[7, 3] = -1.0
 
         else:
             # convert to numpy array
@@ -2376,6 +2392,12 @@ class SparseOrbitalBZSpin(SparseOrbitalBZ):
             self.geometry.copy(), spin=spin, dtype=dtype, nnzpr=1, orthogonal=orthogonal
         )
         new._csr = self._csr.transform(matrix, dtype=dtype)
+
+        if auto_spin_convert and self.dkind == "c" and new.dkind == "c":
+            if spin.is_noncolinear and self.spin > Spin.NONCOLINEAR:
+                new._csr._D[:, 2] += 0.5 * np.conj(self._csr._D[:, 3])
+            elif self.spin.is_noncolinear and spin > Spin.NONCOLINEAR:
+                new._csr._D[:, 3] = np.conj(self._csr._D[:, 2])
 
         if self.orthogonal and not orthogonal:
             # set identity overlap matrix, loop over rows

@@ -605,6 +605,8 @@ def test_sparse_orbital_transform_ortho_nc():
         assert np.abs(Mcsr[1] - Mt.tocsr(1)).sum() == 0
         assert np.abs(Mcsr[2] - Mt.tocsr(2)).sum() == 0
         assert np.abs(Mcsr[3] - Mt.tocsr(3)).sum() == 0
+        assert np.abs(Mcsr[2] - Mt.tocsr(6)).sum() == 0
+        assert np.abs(-Mcsr[3] - Mt.tocsr(7)).sum() == 0
 
 
 @pytest.mark.filterwarnings("ignore", message="*non-Hermitian on-site")
@@ -625,8 +627,8 @@ def test_sparse_orbital_transform_ortho_so():
     Mt = M.transform(spin="non-colinear")
     assert np.abs(Mcsr[0] - Mt.tocsr(0)).sum() == 0
     assert np.abs(Mcsr[1] - Mt.tocsr(1)).sum() == 0
-    assert np.abs(Mcsr[2] - Mt.tocsr(2)).sum() == 0
-    assert np.abs(Mcsr[3] - Mt.tocsr(3)).sum() == 0
+    assert np.abs(0.5 * (Mcsr[2] + Mcsr[6]) - Mt.tocsr(2)).sum() == 0
+    assert np.abs(0.5 * (Mcsr[3] - Mcsr[7]) - Mt.tocsr(3)).sum() == 0
 
     for s in ("so", "nambu"):
         Mt = M.transform(spin=s)
@@ -656,8 +658,8 @@ def test_sparse_orbital_transform_nonortho_so():
     Mt = M.transform(spin="non-colinear")
     assert np.abs(Mcsr[0] - Mt.tocsr(0)).sum() == 0
     assert np.abs(Mcsr[1] - Mt.tocsr(1)).sum() == 0
-    assert np.abs(Mcsr[2] - Mt.tocsr(2)).sum() == 0
-    assert np.abs(Mcsr[3] - Mt.tocsr(3)).sum() == 0
+    assert np.abs(0.5 * (Mcsr[2] + Mcsr[6]) - Mt.tocsr(2)).sum() == 0
+    assert np.abs(0.5 * (Mcsr[3] - Mcsr[7]) - Mt.tocsr(3)).sum() == 0
     assert np.abs(Mcsr[-1] - Mt.tocsr(-1)).sum() == 0
 
     for s in ("so", "nambu"):
@@ -667,6 +669,59 @@ def test_sparse_orbital_transform_nonortho_so():
         assert np.abs(Mcsr[2] - Mt.tocsr(2)).sum() == 0
         assert np.abs(Mcsr[3] - Mt.tocsr(3)).sum() == 0
         assert np.abs(Mcsr[-1] - Mt.tocsr(-1)).sum() == 0
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64, np.complex64, np.complex128])
+@pytest.mark.parametrize("source_spin", ["so", "nambu"])
+@pytest.mark.parametrize("orthogonal", [True, False])
+def test_sparse_orbital_transform_soc_nc_hermitian(dtype, source_spin, orthogonal):
+    M = SparseOrbitalBZSpin(
+        geom.graphene(), spin=source_spin, dtype=dtype, orthogonal=orthogonal
+    )
+    if np.issubdtype(dtype, np.floating):
+        M[0, 1, :8] = [1.5, -0.7, 2.0, 1.2, 0.3, 0.4, -0.6, 0.8]
+        M[1, 0, :8] = [1.5, -0.7, -0.6, -0.8, -0.3, -0.4, 2.0, -1.2]
+        M[0, 0, :8] = [0.5, 0.4, 0.3, 0.2, 0.0, 0.0, 0.3, -0.2]
+    else:
+        M[0, 1, :4] = [1.5 + 0.3j, -0.7 + 0.4j, 2.0 + 1.2j, -0.6 + 0.8j]
+        M[1, 0, :4] = [1.5 - 0.3j, -0.7 - 0.4j, -0.6 - 0.8j, 2.0 - 1.2j]
+        M[0, 0, :4] = [0.5, 0.4, 0.3 + 0.2j, 0.3 - 0.2j]
+    if not orthogonal:
+        M.S[0, 0] = 1.0
+        M.S[0, 1] = 0.25
+        M.S[1, 0] = 0.25
+
+    def assert_hermitian(mat):
+        diff = mat - mat.transpose(conjugate=True)
+        for i in range(mat.shape[2]):
+            assert np.allclose(diff.tocsr(i).data, 0)
+
+    assert_hermitian(M)
+
+    M_nc = M.transform(spin="nc")
+    assert M_nc.dtype == dtype
+    assert_hermitian(M_nc)
+    if not orthogonal:
+        assert np.allclose((M_nc.tocsr(-1) - M.tocsr(-1)).data, 0)
+
+    # Upscaling NC -> SOC/Nambu preserves Hermiticity and round-trips to NC
+    M_up = M_nc.transform(spin=source_spin)
+    assert M_up.dtype == dtype
+    assert_hermitian(M_up)
+    M_rt = M_up.transform(spin="nc")
+    for i in range(M_nc.shape[2]):
+        assert np.allclose((M_rt.tocsr(i) - M_nc.tocsr(i)).data, 0)
+
+
+def test_sparse_orbital_transform_soc_nc_int_and_empty():
+    M = SparseOrbitalBZSpin(geom.graphene(), spin="so", dtype=np.int64)
+    M[0, 1] = [2, 4, 3, 5, 0, 0, 1, 1]
+    M_nc = M.transform(spin="nc")
+    assert M_nc.dtype == np.float64
+    assert np.allclose(M_nc[0, 1], [2.0, 4.0, 2.0, 2.0])
+
+    empty = SparseOrbitalBZSpin(geom.graphene(), spin="so", dtype=np.complex128)
+    assert empty.transform(spin="nc").nnz == 0
 
 
 def test_sparse_orbital_transform_basis():
