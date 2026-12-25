@@ -1454,8 +1454,10 @@ class TestHamiltonian:
         assert np.abs(Hcsr[1] - Ht.tocsr(1)).sum() == 0
 
         Ht = H.transform(spin=Spin.NONCOLINEAR)
-        for i in range(4):
-            assert np.abs(Hcsr[i] - Ht.tocsr(i)).sum() == 0
+        assert np.abs(Hcsr[0] - Ht.tocsr(0)).sum() == 0
+        assert np.abs(Hcsr[1] - Ht.tocsr(1)).sum() == 0
+        assert np.abs(0.5 * (Hcsr[2] + Hcsr[6]) - Ht.tocsr(2)).sum() == 0
+        assert np.abs(0.5 * (Hcsr[3] - Hcsr[7]) - Ht.tocsr(3)).sum() == 0
 
         Ht = H.transform(spin=Spin.SPINORBIT)
         for i in range(8):
@@ -1484,8 +1486,10 @@ class TestHamiltonian:
         assert np.abs(Hcsr[-1] - Ht.tocsr(-1)).sum() == 0
 
         Ht = H.transform(spin=Spin.NONCOLINEAR)
-        for i in range(4):
-            assert np.abs(Hcsr[i] - Ht.tocsr(i)).sum() == 0
+        assert np.abs(Hcsr[0] - Ht.tocsr(0)).sum() == 0
+        assert np.abs(Hcsr[1] - Ht.tocsr(1)).sum() == 0
+        assert np.abs(0.5 * (Hcsr[2] + Hcsr[6]) - Ht.tocsr(2)).sum() == 0
+        assert np.abs(0.5 * (Hcsr[3] - Hcsr[7]) - Ht.tocsr(3)).sum() == 0
         assert np.abs(Hcsr[-1] - Ht.tocsr(-1)).sum() == 0
 
         Ht = H.transform(spin=Spin.SPINORBIT)
